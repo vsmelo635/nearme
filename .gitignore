@@ -4,6 +4,11 @@
 *.key
 *.pem
 
+# Chaves e certificados da Apple (nunca vão para o GitHub)
+*.p8
+*.p12
+*.mobileprovision
+
 # Lixo do sistema e do editor
 .DS_Store
 Thumbs.db
