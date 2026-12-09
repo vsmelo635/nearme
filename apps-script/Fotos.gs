@@ -7,6 +7,10 @@
  * Como usar: clicar numa célula da linha do evento (aba Eventos) → Nearme → Adicionar foto ao evento.
  * A foto é reduzida (máx. 1600 px), guardada na pasta "Nearme - Fotos dos eventos" do Drive,
  * partilhada como "qualquer pessoa com o link" e o link vai sozinho para a coluna imagem_url.
+ *
+ * Nearme → Buscar fotos oficiais: preenche imagem_url dos eventos futuros que não têm foto, com a
+ * imagem oficial (og:image) da página do link_externo. Nearme → Ativar busca diária de fotos: faz o
+ * mesmo sozinho todos os dias por volta das 6h.
  */
 
 const ABA_EVENTOS = 'Eventos';
@@ -17,7 +21,190 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Nearme')
     .addItem('Adicionar foto ao evento', 'abrirFoto')
+    .addItem('Buscar fotos oficiais', 'preencherFotos')
+    .addItem('Ativar busca diária de fotos', 'criarGatilhoDiario')
     .addToUi();
+}
+
+/* ───────────── Buscar fotos oficiais (og:image da página do evento) ───────────── */
+
+const COLUNA_LINK = 'link_externo';
+const TEMPO_MAX_MS = 5 * 60 * 1000;   // o Apps Script para aos 6 min; o que faltar fica para a próxima vez
+const LOTE = 8;                       // páginas pedidas em paralelo
+const NAVEGADOR = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+
+/**
+ * Em cada linha da aba Eventos sem imagem_url (e que ainda não terminou), abre o link_externo,
+ * pega a og:image (ou a imagem do evento) e escreve-a na coluna imagem_url.
+ * Ignora páginas iniciais (a imagem delas é o logótipo da sala), logótipos e links que falhem.
+ */
+function preencherFotos() {
+  const trava = LockService.getScriptLock();
+  if (!trava.tryLock(1000)) return;   // já está a correr
+  const inicio = Date.now();
+  try {
+    const aba = SpreadsheetApp.getActive().getSheetByName(ABA_EVENTOS);
+    const dados = aba.getDataRange().getValues();
+    const cab = dados[0].map(c => String(c).trim());
+    const col = nome => cab.indexOf(nome);
+    const cImg = col(COLUNA_IMAGEM), cLink = col(COLUNA_LINK);
+    const cIni = col('data_inicio'), cFim = col('data_fim');
+    if (cImg < 0 || cLink < 0) throw new Error('Faltam as colunas "' + COLUNA_IMAGEM + '" ou "' + COLUNA_LINK + '" na aba ' + ABA_EVENTOS + '.');
+
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const pendentes = [];
+    for (let i = 1; i < dados.length; i++) {
+      const linha = dados[i];
+      const link = String(linha[cLink] || '').trim();
+      if (String(linha[cImg] || '').trim() || !/^https?:\/\//i.test(link)) continue;
+      const fim = paraData(cFim >= 0 && linha[cFim] ? linha[cFim] : (cIni >= 0 ? linha[cIni] : ''));
+      if (fim && fim < hoje) continue;          // evento já terminou
+      if (ePaginaInicial(link)) continue;       // og:image seria o logótipo da sala
+      pendentes.push({ linha: i + 1, link: link });
+    }
+
+    let encontradas = 0, semFoto = 0;
+    for (let k = 0; k < pendentes.length && Date.now() - inicio < TEMPO_MAX_MS; k += LOTE) {
+      const lote = pendentes.slice(k, k + LOTE);
+      const paginas = UrlFetchApp.fetchAll(lote.map(p => pedido(p.link)));
+      lote.forEach((p, j) => {
+        const foto = fotoDaPagina(paginas[j], p.link);
+        if (foto) {
+          aba.getRange(p.linha, cImg + 1).setValue(foto);
+          encontradas++;
+        } else {
+          semFoto++;
+        }
+      });
+    }
+
+    const faltam = pendentes.length - encontradas - semFoto;
+    const resumo = 'Fotos encontradas: ' + encontradas + '. Sem foto oficial: ' + semFoto + '.' +
+      (faltam ? ' Ficaram ' + faltam + ' por ver (acabou o tempo) — corre outra vez.' : '');
+    console.log(resumo);
+    try { SpreadsheetApp.getUi().alert(resumo); } catch (e) { /* a correr pelo gatilho diário: sem janela */ }
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+/** Cria (uma só vez) o gatilho que corre preencherFotos todos os dias entre as 6h e as 7h. */
+function criarGatilhoDiario() {
+  ScriptApp.getProjectTriggers()
+    .filter(g => g.getHandlerFunction() === 'preencherFotos')
+    .forEach(g => ScriptApp.deleteTrigger(g));
+  ScriptApp.newTrigger('preencherFotos').timeBased().everyDays(1).atHour(6).create();
+  try { SpreadsheetApp.getUi().alert('Busca diária ativada: todos os dias por volta das 6h.'); } catch (e) {}
+}
+
+function pedido(url) {
+  return { url: url, muteHttpExceptions: true, followRedirects: true, validateHttpsCertificates: true,
+           headers: { 'User-Agent': NAVEGADOR, 'Accept-Language': 'pt-PT,pt;q=0.9' } };
+}
+
+/** Lê "2026-11-20 21:00" ou uma data já convertida pela planilha. */
+function paraData(v) {
+  if (v instanceof Date) return v;
+  const m = String(v || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], 23, 59) : null;
+}
+
+/** Página inicial = sem caminho, ou só com o idioma (/pt/, /en/). */
+function ePaginaInicial(url) {
+  const caminho = url.replace(/^https?:\/\/[^\/]+/i, '').replace(/[?#].*$/, '');
+  return /^\/?((pt|en|pt-pt|es|fr)\/?)?(index\.(html?|php))?$/i.test(caminho);
+}
+
+function fotoDaPagina(resposta, link) {
+  if (resposta.getResponseCode() !== 200) return '';
+  const html = resposta.getContentText();
+  const candidatas = [
+    meta(html, 'og:image:secure_url'), meta(html, 'og:image'),
+    meta(html, 'twitter:image'), meta(html, 'twitter:image:src'),
+    imagemJsonLd(html), imagemComIdDoEvento(html, link)
+  ];
+  for (let i = 0; i < candidatas.length; i++) {
+    let url = candidatas[i];
+    if (!url) continue;
+    url = url.replace(/&amp;/g, '&');
+    const dobrado = url.match(/.+(https?:\/\/.*)$/i);   // corrige "https://site.pthttps://cdn…" (erro de alguns sites)
+    if (dobrado) url = dobrado[1];
+    url = absoluto(url, link);
+    if (pareceLogotipo(url)) continue;
+    if (imagemAbre(url)) return url;
+  }
+  return '';
+}
+
+function meta(html, nome) {
+  const tags = html.match(/<meta\b[^>]*>/gi) || [];
+  for (let i = 0; i < tags.length; i++) {
+    const chave = (tags[i].match(/(?:property|name)\s*=\s*["']([^"']+)["']/i) || [])[1];
+    if (chave && chave.toLowerCase() === nome) {
+      const valor = (tags[i].match(/content\s*=\s*["']([^"']+)["']/i) || [])[1];
+      if (valor) return valor.trim();
+    }
+  }
+  return '';
+}
+
+/** Imagem declarada no bloco JSON-LD do tipo Event. */
+function imagemJsonLd(html) {
+  const blocos = html.match(/<script[^>]*application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi) || [];
+  for (let i = 0; i < blocos.length; i++) {
+    try {
+      const pilha = [JSON.parse(blocos[i].replace(/^<script[^>]*>|<\/script>$/gi, ''))];
+      while (pilha.length) {
+        const o = pilha.pop();
+        if (!o || typeof o !== 'object') continue;
+        if (Array.isArray(o)) { pilha.push.apply(pilha, o); continue; }
+        if (/Event/i.test([].concat(o['@type'] || []).join(' ')) && o.image) {
+          const im = [].concat(o.image)[0];
+          return typeof im === 'string' ? im : (im.url || im.contentUrl || '');
+        }
+        Object.keys(o).forEach(k => pilha.push(o[k]));
+      }
+    } catch (e) { /* JSON inválido: ignora */ }
+  }
+  return '';
+}
+
+/** Imagem principal cujo endereço tem o número do evento (ex.: MEO Arena …/agenda/x/15718 → eventId=15718). */
+function imagemComIdDoEvento(html, link) {
+  const id = (link.replace(/[?#].*$/, '').match(/\/(\d{4,})\/?$/) || [])[1];
+  if (!id) return '';
+  const fontes = html.match(/<img\b[^>]*\ssrc\s*=\s*["'][^"']+["']/gi) || [];
+  for (let i = 0; i < fontes.length; i++) {
+    const src = fontes[i].match(/src\s*=\s*["']([^"']+)["']/i)[1].replace(/&amp;/g, '&');
+    if (new RegExp('(\\D|%3D)' + id + '(\\D|$)').test(src)) {
+      return src.replace(/([?&])W=\d+&H=\d+/, '$1W=1200&H=0').replace(/&errorpic=[^&]*/, '');
+    }
+  }
+  return '';
+}
+
+function absoluto(url, base) {
+  if (/^https?:\/\//i.test(url)) return url;
+  const origem = base.match(/^https?:\/\/[^\/]+/i)[0];
+  if (url.indexOf('//') === 0) return 'https:' + url;
+  if (url.charAt(0) === '/') return origem + url;
+  return base.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') + url;
+}
+
+function pareceLogotipo(url) {
+  // inclui as imagens de partilha genéricas do site (ex.: tema WordPress …/themes/…/og-image.jpg)
+  return /logo|favicon|apple-touch-icon|\.svg(\?|$)|\/defaults?\/|default_|placeholder|generico|og-image|\/wp-content\/themes\/|\/static\/img\/1200x630/i.test(url);
+}
+
+/** Confirma que o link responde 200 e é mesmo uma imagem. */
+function imagemAbre(url) {
+  try {
+    const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': NAVEGADOR } });
+    const tipo = String(r.getHeaders()['Content-Type'] || r.getHeaders()['content-type'] || '');
+    return r.getResponseCode() === 200 && /^image\//i.test(tipo);
+  } catch (e) {
+    return false;
+  }
 }
 
 function abrirFoto() {
