@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "app": "node scripts/app-copiar.js && npx cap sync ios",
-    "app:icones": "node scripts/app-icones.js"
+    "app:icones": "node scripts/app-icones.js",
+    "test": "node scripts/verificar.js"
   },
   "repository": {
     "type": "git",
