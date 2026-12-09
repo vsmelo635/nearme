@@ -1,0 +1,39 @@
+/* =========================================================
+   Nearme — página de erro 404 (404.html)
+   Arquivo: css/erro-404.css
+   Usa as cores e classes do style.css e só acrescenta o que falta (mobile primeiro).
+   ========================================================= */
+
+/* Sem o menu de baixo nesta página: não precisa do espaço extra no fim */
+body.pagina-erro { padding-bottom: env(safe-area-inset-bottom); }
+body.pagina-erro.com-banner-cookies { padding-bottom: calc(env(safe-area-inset-bottom) + 180px); }
+
+.pagina-erro main { max-width: 760px; }
+
+/* Bloco do título, com o mesmo degradê laranja do primeiro slide da página inicial */
+.erro {
+  margin-top: 8px; padding: 28px 22px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  border-radius: var(--raio); color: #fff;
+}
+.erro h1 { font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+.erro p { font-size: 0.95rem; opacity: 0.9; max-width: 38ch; }
+.erro .botao { margin-top: 10px; width: 100%; }
+
+/* Lista dos próximos eventos */
+.lista-proximos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lista-proximos a {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 16px;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-sm);
+  transition: border-color 0.15s ease;
+}
+.lista-proximos a:hover { border-color: var(--laranja); }
+.lista-proximos .nome { font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.lista-proximos .info { display: flex; align-items: flex-start; gap: 6px; font-size: 0.85rem; color: var(--texto-2); }
+.lista-proximos .info .icone { width: 16px; height: 16px; margin-top: 2px; color: var(--laranja); }
+
+@media (min-width: 700px) {
+  .erro { padding: 40px 36px; }
+  .erro .botao { width: auto; }
+}

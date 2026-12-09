@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Página não encontrada | Nearme</title>
+  <meta name="description" content="Esta página ou evento já não está disponível no Nearme. Vê os próximos eventos perto de ti.">
+  <!-- Página de erro: não deve aparecer no Google -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#FF6A13">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <!-- A Vercel mostra esta página em QUALQUER endereço que não existe (ex.: /eventos/antigo.html),
+       por isso todos os caminhos começam com "/" (senão o CSS e as imagens não carregavam fora da raiz) -->
+  <link rel="icon" href="/img/marca/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/img/marca/nearme-icone-180.png">
+
+  <link rel="preload" href="/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/erro-404.css">
+  <!-- Google Analytics 4: só carrega depois de a pessoa aceitar no banner de cookies -->
+  <script src="/js/analytics.js" defer></script>
+  <!-- Próximos eventos (o vercel.json não deixa usar <script> escrito aqui dentro, por isso fica num arquivo) -->
+  <script src="/js/erro-404.js" defer></script>
+  <!-- Vercel Web Analytics: conta as visitas (sem cookies). "async" = não atrasa a página -->
+  <script async src="/_vercel/insights/script.js"></script>
+</head>
+<body class="pagina-erro">
+  <!-- ===== TOPO ===== -->
+  <header class="topo">
+    <a href="/" class="logo" aria-label="Nearme — página inicial">
+      <img src="/img/marca/nearme-logo-horizontal-escuro.svg?v=2" alt="Nearme" class="logo-img" width="362" height="100">
+      <span class="logo-texto" aria-hidden="true">
+        <svg viewBox="0 0 100 100" class="logo-simbolo"><path d="M57.42 82.15A33 33 0 1 1 82.75 45.98"/><circle cx="77.03" cy="68.93" r="9.3"/></svg>
+        nearme
+      </span>
+    </a>
+    <a href="/#novidades" class="botao-icone" aria-label="Receber novidades por e-mail">
+      <svg viewBox="0 0 24 24" class="icone"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span class="ponto-notificacao"></span>
+    </a>
+  </header>
+
+  <main>
+    <section class="erro slide-marca" aria-labelledby="erro-titulo">
+      <span class="sobretitulo">Erro 404</span>
+      <h1 id="erro-titulo">Página não encontrada</h1>
+      <p>Este evento ou esta página já não está disponível. Mas há muito mais a acontecer perto de ti.</p>
+      <a href="/" class="botao">Voltar à agenda de eventos <svg class="icone icone-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a>
+    </section>
+
+    <!-- Preenchido pelo js/erro-404.js. Se os eventos não carregarem, fica escondido -->
+    <section id="proximos" aria-labelledby="proximos-titulo" hidden>
+      <div class="secao-titulo"><h2 id="proximos-titulo">Próximos eventos</h2></div>
+      <ul class="lista-proximos" id="lista-proximos"></ul>
+    </section>
+
+    <footer class="rodape">
+      <img src="/img/marca/nearme-logo-vertical-escuro.svg" alt="Nearme — Mais que eventos. Experiências." class="rodape-logo" width="520" height="380" loading="lazy">
+      <p>© <span id="ano">2026</span> Nearme · Feito em Portugal</p>
+      <p><a href="/#divulgar">Organizas eventos? Divulga aqui</a></p>
+      <p><a href="/#privacidade">Política de Privacidade</a></p>
+      <!-- Reabre o banner de cookies (js/analytics.js) -->
+      <p><button type="button" class="link-cookies" data-definicoes-cookies>Definições de cookies</button></p>
+    </footer>
+  </main>
+</body>
+</html>
