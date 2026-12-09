@@ -1,0 +1,60 @@
+# =========================================================
+# Nearme — build da app iOS na nuvem (Codemagic), sem precisar de Mac
+# Arquivo: codemagic.yaml (na RAIZ do projeto, ao lado do package.json)
+#
+# O que faz, por ordem:
+#   1. Instala as dependências (npm ci)
+#   2. Copia o site para www/ e sincroniza com o projeto Xcode (o mesmo que "npm run app")
+#   3. Assina a app com a tua conta Apple (certificado e perfil criados sozinhos)
+#   4. Põe o número do build igual ao número da build no Codemagic (1, 2, 3...)
+#   5. Gera o ficheiro .ipa e envia para o App Store Connect / TestFlight
+#
+# Antes de usar, no site do Codemagic:
+#   - Teams > Integrations > Developer Portal: adicionar a chave da API do App Store Connect
+#     com o nome "Nearme ASC" (o mesmo nome que está em integrations, mais abaixo)
+# =========================================================
+workflows:
+  ios-app-store:
+    name: Nearme iOS — App Store
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Nearme ASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: pt.nearme.app
+      node: 22
+      xcode: latest
+    # Sem "triggering": só corre quando carregas em "Start new build" no Codemagic (não gasta minutos sozinho)
+    scripts:
+      - name: Instalar dependências
+        script: npm ci
+
+      - name: Copiar o site para a app e sincronizar o Xcode
+        script: npm run app
+
+      - name: Assinatura (certificado e perfil da App Store)
+        script: xcode-project use-profiles --project ios/App/App.xcodeproj
+
+      - name: Número do build (a versão continua 1.0)
+        script: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" ios/App/App.xcodeproj/project.pbxproj
+          grep -m1 "CURRENT_PROJECT_VERSION" ios/App/App.xcodeproj/project.pbxproj
+
+      - name: Gerar o .ipa
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App \
+            --config Release
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Envia para o TestFlight, para instalares no iPhone antes de submeter
+        submit_to_testflight: true
