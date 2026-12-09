@@ -1197,7 +1197,7 @@ function prepararApp() {
     <section id="vista-guardados" class="vista" aria-label="Eventos guardados">
       <div class="secao-titulo"><h2>Guardados <span class="contador" id="contador-guardados"></span></h2></div>
       <div class="lista-guardados" id="lista-guardados"></div>
-      <p class="rodape-app"><a href="#privacidade">Política de Privacidade</a> · <a href="mailto:vsmelo412@gmail.com">Contacto</a></p>
+      <p class="rodape-app"><a href="#privacidade">Política de Privacidade</a> · <a href="mailto:nearmept01@gmail.com">Contacto</a></p>
     </section>`);
 
   // Folha dos formulários de leads. Os formulários são os mesmos do site (mudam só de sítio):
